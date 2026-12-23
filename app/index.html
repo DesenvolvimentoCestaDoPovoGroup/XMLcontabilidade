@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Conferência de NF-e</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <h1>Conferência de NF-e</h1>
+  <nav aria-label="Seções">
+    <button data-aba="itens" aria-current="page">Itens</button>
+    <button data-aba="notas">Notas</button>
+    <button data-aba="autorizacao">Autorização</button>
+    <button data-aba="parametros">Parâmetros</button>
+  </nav>
+  <div class="acoes">
+    <button id="csv" disabled>Baixar CSV</button>
+    <button id="xlsx" disabled>Baixar Excel</button>
+    <button id="abrir" class="principal">Adicionar XML</button>
+  </div>
+  <input type="file" id="arquivos" accept=".xml,.zip" multiple hidden aria-label="Arquivos XML">
+</header>
+
+<div id="avisos" role="status" hidden></div>
+
+<main>
+  <section id="itens">
+    <div id="vazio" class="vazio">
+      <h2>Arraste os XMLs das notas para esta página</h2>
+      <p>Aceita vários arquivos .xml de uma vez, ou um .zip. Cada item da nota vira uma linha, nas mesmas colunas da planilha de autorização fiscal.</p>
+      <button id="abrir2" class="principal">Escolher arquivos</button>
+      <p class="nota">Os arquivos são lidos neste computador e não são enviados para nenhum servidor.</p>
+    </div>
+    <div id="trabalho" hidden>
+      <div class="barra">
+        <div class="filtros" role="group" aria-label="Filtrar itens"></div>
+        <input type="search" id="busca" placeholder="Buscar nota, código, descrição, NCM, CFOP" aria-label="Buscar itens">
+        <label class="opcao"><input type="checkbox" id="todas"> Todas as colunas</label>
+        <p id="soma"></p>
+      </div>
+      <div class="grade" tabindex="0" role="region" aria-label="Itens das notas"><table id="tabela"><thead></thead><tbody></tbody></table>
+        <p id="semResultado" hidden>Nenhum item neste filtro.</p>
+        <button id="mais" hidden></button>
+      </div>
+      <form id="lote" autocomplete="off">
+        <strong id="qtdSel"></strong>
+        <button type="button" id="mesmoNcm">Incluir itens do mesmo NCM</button>
+        <label>Tipo <select name="tipo"></select></label>
+        <label>Interna % <input name="interna" inputmode="decimal"></label>
+        <label>FCP % <input name="fcp" inputmode="decimal"></label>
+        <label>Redução % <input name="reducao" inputmode="decimal"></label>
+        <label>MVA % <input name="mva" inputmode="decimal"></label>
+        <button class="principal">Aplicar aos selecionados</button>
+        <button type="button" id="limparSel">Cancelar seleção</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="notas" hidden>
+    <div class="grade"><table id="tabNotas"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <button id="limpar" class="perigo">Remover todas as notas</button>
+  </section>
+
+  <section id="autorizacao" hidden>
+    <article class="folha">
+      <h2>Autorização fiscal: DIFAL e antecipação</h2>
+      <div class="campos" id="camposAut">
+        <label>Empresa / filial <input data-aut="empresa"></label>
+        <label>Período de apuração <input data-aut="periodo"></label>
+        <label>CNPJ <input data-aut="cnpj"></label>
+        <label>UF de destino <input data-par="uf" maxlength="2"></label>
+        <label>Responsável pela apuração <input data-par="responsavel"></label>
+        <label>Data da apuração <input data-aut="data" type="date"></label>
+        <label>Aprovador fiscal <input data-par="aprovador"></label>
+        <label>Método DIFAL <output id="metodoAut"></output></label>
+      </div>
+      <table id="tabAut"><thead><tr><th>Tipo de cálculo</th><th class="n">Itens</th><th class="n">Valor a recolher</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
+      <p id="pendAut" class="pend"></p>
+      <label class="bloco">Observações, fundamento legal, guia e vencimento <textarea data-aut="obs" rows="4"></textarea></label>
+      <p class="declara">Declaro que os valores acima foram apurados a partir dos XML das NF-e listadas e conferidos quanto a enquadramento, alíquota interna, FCP, redução de base, MVA/pauta e crédito admitido, conforme a legislação da UF de destino.</p>
+      <div class="assina"><p>Apurado por<br>Data ____/____/________</p><p>Autorizado por<br>Data ____/____/________</p></div>
+    </article>
+    <button id="imprimir" class="principal">Imprimir</button>
+  </section>
+
+  <section id="parametros" hidden>
+    <form class="folha">
+      <h2>Parâmetros do cálculo</h2>
+      <label class="par">Método do DIFAL <select data-par="metodo"><option>Base dupla</option><option>Base única</option></select><small>Conforme a UF de destino.</small></label>
+      <label class="par">FCP no denominador da base dupla <select data-par="fcpNoDenominador"><option>Sim</option><option>Não</option></select><small>Sim: 1 − interna − FCP. Não: 1 − interna.</small></label>
+      <label class="par">UF de destino <input data-par="uf" maxlength="2"><small>UF da filial destinatária. Vem da primeira nota se ficar em branco.</small></label>
+      <label class="par">Alíquota interna padrão (%) <input data-par="interna" inputmode="decimal"><small>Preenchida sozinha ao escolher o tipo, nos itens com destino nessa UF.</small></label>
+      <label class="par">FCP padrão (%) <input data-par="fcp" inputmode="decimal"><small>Preenchido sozinho ao escolher DIFAL.</small></label>
+      <label class="par">Responsável pela apuração <input data-par="responsavel"></label>
+      <label class="par">Aprovador fiscal <input data-par="aprovador"></label>
+      <p class="nota">Os parâmetros ficam salvos neste navegador. As notas não: ao fechar a página, baixe o Excel antes.</p>
+    </form>
+  </section>
+</main>
+<div id="soltar" hidden>Solte os arquivos para importar</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
