@@ -51,7 +51,7 @@ export function lerNota(xml, arquivo) {
     arquivo, chave: texto(prot, 'chNFe') || idChave, idChave,
     nNF: texto(ide, 'nNF'), serie: texto(ide, 'serie'),
     emissao: (texto(ide, 'dhEmi') || texto(ide, 'dEmi')).slice(0, 10),
-    emitente: texto(emit, 'xNome'), docEmit: texto(emit, 'CNPJ') || texto(emit, 'CPF'), ufOrigem: texto(emit, 'enderEmit', 'UF'),
+    emitente: texto(emit, 'xNome'), fantasia: texto(emit, 'xFant'), docEmit: texto(emit, 'CNPJ') || texto(emit, 'CPF'), ufOrigem: texto(emit, 'enderEmit', 'UF'),
     destinatario: texto(dest, 'xNome'), docDest: texto(dest, 'CNPJ') || texto(dest, 'CPF'), ufDestino: texto(dest, 'enderDest', 'UF'),
     ambiente: texto(ide, 'tpAmb'), cStat: texto(prot, 'cStat'), motivo: texto(prot, 'xMotivo'),
     vNF: numero(tot, 'vNF'), totais: {},
