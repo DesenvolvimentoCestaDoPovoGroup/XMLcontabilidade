@@ -16,6 +16,18 @@ Fonte das colunas e regras: planilha `autorizacao-fiscal-nfe-xml-difal-antecipac
 | Método do DIFAL, FCP no denominador, padrões e responsáveis | Parametros |
 | Excel no próprio modelo, com fórmulas ativas; CSV | todas |
 
+## Entregue na v2 (ainda não publicada)
+
+| Feature | Detalhe |
+|---|---|
+| Relatório de entradas do RMS em PDF, Excel ou CSV | lido no navegador; soma conferida com o total impresso |
+| Cruzamento relatório × XMLs, 1 para 1 | chave válida, ou nota + série + valor + fornecedor; estados COM XML, SEM XML, CONFERIR VALOR e XML FORA DO RELATÓRIO |
+| Lista de cobrança | CSV das notas sem XML; abas Conferencia_RMS e Sem_XML no Excel, só quando há relatório |
+| Autorização em PDF | baixar para ver antes de imprimir |
+| Memória de cálculo por item, agrupamento por nota ou NCM, desfazer | painel lateral e barra de seleção |
+
+As notas e o relatório ficam só na memória da página. Bibliotecas em `app/vendor/`: fflate, pdf.js e SheetJS, carregadas do próprio site; as duas últimas só ao abrir um relatório.
+
 ## Defeitos do modelo original, corrigidos no arquivo exportado
 
 1. AQ3:AQ502 com um parêntese a menos: o Excel não abre o arquivo.
@@ -38,3 +50,4 @@ NFS-e, login, banco de dados, histórico compartilhado, integração com outros 
 
 - `node server.mjs` e abrir http://localhost:5180. Para publicar, basta a pasta `app/`.
 - `node test/gerar.mjs saida.xlsx saida.json 60` e depois `test/conferir-excel.ps1 -D pasta -Nomes saida` (requer Excel).
+- `node test/rms.mjs` testa a leitura e o cruzamento do relatório com dados fictícios.

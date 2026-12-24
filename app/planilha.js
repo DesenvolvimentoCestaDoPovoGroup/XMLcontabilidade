@@ -79,7 +79,54 @@ function montarAba(xml, ultimaModelo, nova, gerar, totais, extras) {
   return cab + linhas.join('') + fim;
 }
 
-export function gerarXlsx(modelo, notas, par, aut) {
+// ---------- relatório do RMS ----------
+const numeroOuTexto = v => (/^\d{1,15}$/.test(v ?? '') ? Number(v) : v);
+const reais = c => (c == null ? null : c / 100);
+// [título, largura, estilo do modelo, valor]
+const TX = '9', DT = '10', RS = '13', CAB = '7';
+const COL_RMS = [
+  ['Estado', 26, TX, r => r.estado], ['Nota', 12, TX, r => numeroOuTexto(r.linha ? r.linha.nota : r.nota.nNF)], ['Série', 8, TX, r => numeroOuTexto(r.linha ? r.linha.serie : r.nota.serie)],
+  ['Data da agenda', 14, DT, r => serialData(r.linha?.data)], ['Origem', 11, TX, r => r.linha?.origem], ['Destino', 11, TX, r => r.linha?.destino],
+  ['Razão social (relatório)', 34, TX, r => r.linha?.razao], ['Valor (relatório)', 17, RS, r => reais(r.linha?.valor)], ['Situação no relatório', 18, TX, r => r.linha?.situacao],
+  ['Razão social (XML)', 38, TX, r => r.nota?.emitente], ['CNPJ emitente (XML)', 20, TX, r => (r.nota ? formatarDoc(r.nota.docEmit) : '')], ['Valor (XML)', 17, RS, r => reais(r.valorXml)],
+  ['Diferença', 15, RS, r => reais(r.diferenca)], ['Chave de acesso (XML)', 48, '8', r => r.nota?.chave], ['Observação', 60, TX, r => r.motivo],
+];
+const COL_SEM = COL_RMS.slice(0, 8);
+const letra = i => String.fromCharCode(65 + i);
+
+function abaRms(colunas, linhas, fora = []) {
+  const linha = (n, celulas) => `<row r="${n}">${celulas.join('')}</row>`;
+  const dados = (r, n) => linha(n, colunas.map(([, , s, f], i) => celula(letra(i) + n, s, f(r))));
+  const xml = [linha(1, colunas.map(([t], i) => celula(letra(i) + 1, CAB, t))), ...linhas.map((r, i) => dados(r, i + 2))];
+  if (fora.length) {
+    const n = linhas.length + 3;
+    xml.push(linha(n, [celula('A' + n, '2', 'XMLs fora do relatório: arquivos carregados que não correspondem a nenhuma linha acima')]), ...fora.map((r, i) => dados(r, n + 1 + i)));
+  }
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${
+    colunas.map(([, w], i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${xml.join('')}</sheetData><autoFilter ref="A1:${letra(colunas.length - 1)}${linhas.length + 1}"/></worksheet>`;
+}
+function acrescentarAbas(zip, abas) {
+  const muda = (nome, f) => { zip[nome] = strToU8(f(strFromU8(zip[nome]))); };
+  const folha = 'spreadsheetml.worksheet+xml';
+  abas.forEach(([nome, xml], i) => {
+    const n = 7 + i;
+    zip[`xl/worksheets/sheet${n}.xml`] = strToU8(xml);
+    muda('xl/workbook.xml', x => x.replace('</sheets>', `<sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="${nome}" sheetId="${n}" r:id="rIdRms${n}"/></sheets>`));
+    muda('xl/_rels/workbook.xml.rels', x => x.replace('</Relationships>', `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/xl/worksheets/sheet${n}.xml" Id="rIdRms${n}"/></Relationships>`));
+    muda('[Content_Types].xml', x => x.replace('</Types>', `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.${folha}"/></Types>`));
+  });
+}
+
+/** Lista de cobrança: todas as linhas SEM XML, em CSV que o Excel brasileiro abre direto. */
+export function gerarCsvSemXml(linhas) {
+  const linha = v => v.join(';');
+  // ="10-1" impede o Excel de trocar um código por data ou de tirar zeros à esquerda
+  const cod = v => (/^\d+-\d+$|^0\d+$/.test(v) ? `="${v}"` : campoCsv(v));
+  return '\ufeff' + [linha(['Estado', 'Nota', 'Série', 'Data da agenda', 'Origem', 'Destino', 'Razão social', 'Valor']),
+    ...linhas.map(({ estado, linha: l }) => linha([estado, cod(l.nota), cod(l.serie), l.data.split('-').reverse().join('/'), cod(l.origem), cod(l.destino), campoCsv(l.razao), (l.valor / 100).toFixed(2).replace('.', ',')]))].join('\r\n');
+}
+
+export function gerarXlsx(modelo, notas, par, aut, conferencia = null) {
   const zip = unzipSync(modelo);
   const aba = n => `xl/worksheets/sheet${n}.xml`;
   const ler = n => strFromU8(zip[aba(n)]);
@@ -143,20 +190,20 @@ export function gerarXlsx(modelo, notas, par, aut) {
   // O modelo traz a data de criação em formato inválido ("+00:00Z"), outro motivo de o Excel recusá-lo.
   const agora = new Date().toISOString().slice(0, 19) + 'Z', core = 'docProps/core.xml';
   zip[core] = strToU8(strFromU8(zip[core]).replace(/>[^<]*(<\/dcterms:(?:created|modified)>)/g, `>${agora}$1`));
+  if (conferencia) acrescentarAbas(zip, [['Conferencia_RMS', abaRms(COL_RMS, conferencia.linhas, conferencia.fora)], ['Sem_XML', abaRms(COL_SEM, conferencia.linhas.filter(r => r.estado === 'SEM XML'))]]);
   return zipSync(zip, { level: 6 });
 }
 
+const campoCsv = v => {
+  if (vazio(v)) return '';
+  if (typeof v === 'number') return String(Number(v.toFixed(10))).replace('.', ',');
+  if (/^\d+$/.test(v) && (v.length > 15 || v[0] === '0')) v = `="${v}"`; // preserva zeros à esquerda e a chave
+  else if (/^[=+\-@\t]/.test(v)) v = `'${v}`; // texto do XML não pode virar fórmula
+  return /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+};
 export function gerarCsv(itens) {
-  const br = v => String(v).replace('.', ',');
-  const campo = v => {
-    if (vazio(v)) return '';
-    if (typeof v === 'number') return br(Number(v.toFixed(10)));
-    if (/^\d+$/.test(v) && (v.length > 15 || v[0] === '0')) v = `="${v}"`; // preserva zeros à esquerda e a chave
-    else if (/^[=+\-@\t]/.test(v)) v = `'${v}`; // texto do XML não pode virar fórmula
-    return /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-  };
   const linhas = [COLUNAS.map(c => c[1]).join(';')];
   for (const it of itens) linhas.push(COLUNAS.map(([col, , f]) =>
-    (col === 'D' ? it.nota.emissao.split('-').reverse().join('/') : campo(f(it)))).join(';'));
+    (col === 'D' ? it.nota.emissao.split('-').reverse().join('/') : campoCsv(f(it)))).join(';'));
   return '\ufeff' + linhas.join('\r\n');
 }
